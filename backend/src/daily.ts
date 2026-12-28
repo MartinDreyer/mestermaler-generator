@@ -10,7 +10,7 @@
 import { getGeneratorConfig } from "./config";
 import { DEFAULT_SVG_OPTIONS, generatePuzzle } from "./generate";
 import { ensurePainting, getNextRotationWindow, listUsedSmkObjectNumbers, publishPuzzle, scheduleRotation } from "./publish";
-import { downloadImage, pickRandomArtworks, SmkArtwork } from "./smkClient";
+import { downloadArtworkImage, pickRandomArtworks, SmkArtwork } from "./smkClient";
 import { Settings } from "../../src/settings";
 
 function cadenceLabel(cadenceDays: number): "daily" | "weekly" | "custom" {
@@ -18,6 +18,8 @@ function cadenceLabel(cadenceDays: number): "daily" | "weekly" | "custom" {
     if (cadenceDays === 7) return "weekly";
     return "custom";
 }
+
+const MAX_ARTWORK_ATTEMPTS = 3;
 
 export interface DailyPreparationResult {
     artwork: SmkArtwork;
@@ -44,23 +46,41 @@ export async function runDailyPreparation(): Promise<DailyPreparationResult> {
         maxFacetsPerColor: config.maxRegionsPerColor,
     });
 
+    // A few candidates rather than one: an unattended run shouldn't fail outright just
+    // because one painting's image can't be downloaded or decoded.
     const usedObjectNumbers = await listUsedSmkObjectNumbers();
-    const [artwork] = await pickRandomArtworks(usedObjectNumbers, 1);
-    if (!artwork) {
+    const candidates = await pickRandomArtworks(usedObjectNumbers, MAX_ARTWORK_ATTEMPTS);
+    if (candidates.length === 0) {
         throw new Error("No unused SMK artworks found to prepare a puzzle from.");
     }
 
-    const { buffer, contentType } = await downloadImage(artwork.imageUrl);
-    const generated = await generatePuzzle(buffer, settings, DEFAULT_SVG_OPTIONS);
-
-    const painting = await ensurePainting(artwork);
-    const puzzle = await publishPuzzle({
-        paintingId: painting.id,
-        settings,
-        generated,
-        referenceImage: { buffer, contentType },
-        status: "published",
-    });
+    let artwork: SmkArtwork | null = null;
+    let painting: { id: string } | null = null;
+    let puzzle: { id: string } | null = null;
+    let lastError: unknown = null;
+    for (const candidate of candidates) {
+        try {
+            const { buffer, contentType } = await downloadArtworkImage(candidate);
+            const generated = await generatePuzzle(buffer, settings, DEFAULT_SVG_OPTIONS);
+            const candidatePainting = await ensurePainting(candidate);
+            puzzle = await publishPuzzle({
+                paintingId: candidatePainting.id,
+                settings,
+                generated,
+                referenceImage: { buffer, contentType },
+                status: "published",
+            });
+            artwork = candidate;
+            painting = candidatePainting;
+            break;
+        } catch (err) {
+            lastError = err;
+            console.warn(`Could not prepare a puzzle from ${candidate.objectNumber} ("${candidate.title}"), trying another:`, (err as Error).message);
+        }
+    }
+    if (!artwork || !painting || !puzzle) {
+        throw lastError ?? new Error("Failed to prepare a puzzle from any candidate artwork.");
+    }
 
     const window = await getNextRotationWindow(config.cadenceDays);
     const schedule = await scheduleRotation({
