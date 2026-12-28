@@ -6,6 +6,7 @@ import { downloadArtworkImage, getPaintingByObjectNumber, pickRandomArtworks, se
 import { DEFAULT_SVG_OPTIONS, GenerateResult, generatePuzzle } from "./generate";
 import { ensurePainting, getNextRotationWindow, listPaintings, listSchedule, listUnscheduledPuzzles, listUsedSmkObjectNumbers, publishPuzzle, scheduleRotation } from "./publish";
 import { runDailyPreparation } from "./daily";
+import { fillSchedule } from "./fill";
 import { getGeneratorConfig, updateGeneratorConfig } from "./config";
 import { Settings } from "../../src/settings";
 
@@ -192,38 +193,23 @@ app.put("/api/config", async (req, res) => {
 // takes effect within the hour instead of waiting up to a full cadence period.
 const COVERAGE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
 
-// How far ahead the rotation schedule is kept filled. Preparing puzzles well before
-// they go live means a failed run (SMK down, a bad image, the host being off for a few
-// days) never leaves the app without an active puzzle; there's time to notice and fix it.
-const DAY_MS = 24 * 60 * 60 * 1000;
-const PREPARE_AHEAD_DAYS = Math.max(1, Number(process.env.PREPARE_AHEAD_DAYS) || 14);
-// Upper bound on puzzles prepared per check, so a misconfiguration can't loop forever;
-// the next hourly check continues where this one stopped.
-const MAX_PREPARATIONS_PER_CHECK = 20;
+// How far ahead the rotation schedule is kept filled (see fill.ts). The weekly
+// GitHub Actions run (npm run fill) does the same without this server running.
+const PREPARE_AHEAD_DAYS = Math.max(1, Number(process.env.PREPARE_AHEAD_DAYS) || 21);
 
 let coverageCheckRunning = false;
 
-// Self-sustaining supply of puzzles: on startup and then on the interval above, keep the
-// rotation schedule filled at least PREPARE_AHEAD_DAYS into the future, preparing (pick+
-// generate+publish+schedule) one puzzle per cadence window until it is. Checking
-// coverage rather than unconditionally running every tick keeps this idempotent across
-// restarts and manual publishes. Skipped entirely while automation is disabled in
-// generator_config.
+// On startup and then hourly: keep the schedule filled PREPARE_AHEAD_DAYS ahead.
+// Skipped while automation is disabled in generator_config.
 async function ensureDailyPuzzleCoverage(): Promise<void> {
     // A single preparation can take minutes; don't let the next interval tick start a
     // second, overlapping fill that would schedule into the same windows.
     if (coverageCheckRunning) return;
     coverageCheckRunning = true;
     try {
-        const config = await getGeneratorConfig();
-        if (!config.enabled) return;
-        const horizon = new Date(Date.now() + PREPARE_AHEAD_DAYS * DAY_MS);
-        for (let i = 0; i < MAX_PREPARATIONS_PER_CHECK; i++) {
-            const window = await getNextRotationWindow(config.cadenceDays);
-            if (window.coversNow && window.activeFrom >= horizon) return;
-            console.log(window.coversNow ? `Schedule ends ${window.activeFrom.toISOString()}, preparing the next puzzle.` : "No puzzle currently scheduled, preparing one now.");
-            const result = await runDailyPreparation();
-            console.log(`Prepared puzzle ${result.puzzleId} ("${result.artwork.title}") scheduled ${result.activeFrom} → ${result.activeUntil}.`);
+        const report = await fillSchedule({ aheadDays: PREPARE_AHEAD_DAYS });
+        for (const r of report.prepared) {
+            console.log(`Prepared puzzle ${r.puzzleId} ("${r.artwork.title}") scheduled ${r.activeFrom} → ${r.activeUntil}.`);
         }
     } catch (err) {
         console.error("Daily puzzle preparation failed:", err);
