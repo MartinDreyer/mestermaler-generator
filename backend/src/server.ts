@@ -2,7 +2,7 @@ import "dotenv/config";
 import express from "express";
 import path from "path";
 import { randomUUID } from "crypto";
-import { downloadImage, getPaintingByObjectNumber, pickRandomArtworks, searchPaintings, SmkArtwork } from "./smkClient";
+import { downloadArtworkImage, getPaintingByObjectNumber, pickRandomArtworks, searchPaintings, SmkArtwork } from "./smkClient";
 import { DEFAULT_SVG_OPTIONS, GenerateResult, generatePuzzle } from "./generate";
 import { ensurePainting, getNextRotationWindow, listPaintings, listSchedule, listUnscheduledPuzzles, listUsedSmkObjectNumbers, publishPuzzle, scheduleRotation } from "./publish";
 import { runDailyPreparation } from "./daily";
@@ -77,7 +77,7 @@ app.post("/api/generate", async (req, res) => {
         const settings = Object.assign(new Settings(), { resizeImageWidth: 640, resizeImageHeight: 640 }, req.body.settings || {});
         const svgOptions = Object.assign({ ...DEFAULT_SVG_OPTIONS }, req.body.svgOptions || {});
 
-        const { buffer, contentType } = await downloadImage(artwork.imageUrl);
+        const { buffer, contentType } = await downloadArtworkImage(artwork);
 
         const generated = await generatePuzzle(buffer, settings, svgOptions);
 
@@ -192,22 +192,43 @@ app.put("/api/config", async (req, res) => {
 // takes effect within the hour instead of waiting up to a full cadence period.
 const COVERAGE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
 
-// Self-sustaining supply of puzzles: on startup and then on the interval above, check
-// whether the rotation schedule currently covers "now" and, if not, pick+generate+
-// publish+schedule a new one. Checking coverage (rather than unconditionally running
-// every interval tick) keeps this idempotent across restarts and manual publishes within
-// the same window. Skipped entirely while automation is disabled in generator_config.
+// How far ahead the rotation schedule is kept filled. Preparing puzzles well before
+// they go live means a failed run (SMK down, a bad image, the host being off for a few
+// days) never leaves the app without an active puzzle; there's time to notice and fix it.
+const DAY_MS = 24 * 60 * 60 * 1000;
+const PREPARE_AHEAD_DAYS = Math.max(1, Number(process.env.PREPARE_AHEAD_DAYS) || 14);
+// Upper bound on puzzles prepared per check, so a misconfiguration can't loop forever;
+// the next hourly check continues where this one stopped.
+const MAX_PREPARATIONS_PER_CHECK = 20;
+
+let coverageCheckRunning = false;
+
+// Self-sustaining supply of puzzles: on startup and then on the interval above, keep the
+// rotation schedule filled at least PREPARE_AHEAD_DAYS into the future, preparing (pick+
+// generate+publish+schedule) one puzzle per cadence window until it is. Checking
+// coverage rather than unconditionally running every tick keeps this idempotent across
+// restarts and manual publishes. Skipped entirely while automation is disabled in
+// generator_config.
 async function ensureDailyPuzzleCoverage(): Promise<void> {
+    // A single preparation can take minutes; don't let the next interval tick start a
+    // second, overlapping fill that would schedule into the same windows.
+    if (coverageCheckRunning) return;
+    coverageCheckRunning = true;
     try {
         const config = await getGeneratorConfig();
         if (!config.enabled) return;
-        const window = await getNextRotationWindow(config.cadenceDays);
-        if (window.coversNow) return;
-        console.log("No puzzle currently scheduled — preparing one now.");
-        const result = await runDailyPreparation();
-        console.log(`Prepared puzzle ${result.puzzleId} ("${result.artwork.title}") scheduled ${result.activeFrom} → ${result.activeUntil}.`);
+        const horizon = new Date(Date.now() + PREPARE_AHEAD_DAYS * DAY_MS);
+        for (let i = 0; i < MAX_PREPARATIONS_PER_CHECK; i++) {
+            const window = await getNextRotationWindow(config.cadenceDays);
+            if (window.coversNow && window.activeFrom >= horizon) return;
+            console.log(window.coversNow ? `Schedule ends ${window.activeFrom.toISOString()}, preparing the next puzzle.` : "No puzzle currently scheduled, preparing one now.");
+            const result = await runDailyPreparation();
+            console.log(`Prepared puzzle ${result.puzzleId} ("${result.artwork.title}") scheduled ${result.activeFrom} → ${result.activeUntil}.`);
+        }
     } catch (err) {
         console.error("Daily puzzle preparation failed:", err);
+    } finally {
+        coverageCheckRunning = false;
     }
 }
 

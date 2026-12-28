@@ -1,0 +1,14 @@
+# Local-development override: use with
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up
+#
+# backend/.env's local SUPABASE_URL is 127.0.0.1, which inside the container refers to
+# the container itself, not the host running `supabase start`. Point it at the host's
+# published port instead.
+services:
+  backend:
+    environment:
+      SUPABASE_URL: http://host.docker.internal:54331
+    extra_hosts:
+      # host.docker.internal is built into Docker Desktop (Mac/Windows); this mapping
+      # makes the same name work if this is ever run under Docker on Linux too.
+      - "host.docker.internal:host-gateway"
