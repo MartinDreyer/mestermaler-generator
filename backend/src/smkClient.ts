@@ -14,6 +14,10 @@ export interface SmkArtwork {
     // served with Content-Disposition: attachment, which browsers won't render inline in
     // an <img> — fine for generation (which wants full res) but not for list previews.
     thumbnailUrl: string;
+    // SMK's IIIF image server base for this artwork (image_iiif_id), if it has one. Used
+    // to fetch a server-side resized copy instead of image_native, which can be hundreds
+    // of MB (a real 413MB download hit the 50MiB bucket limit on 2026-09-15).
+    iiifId: string | null;
     imageWidth: number | null;
     imageHeight: number | null;
 }
@@ -25,6 +29,7 @@ interface SmkSearchItem {
     production_date?: Array<{ period?: string }>;
     image_native?: string;
     image_thumbnail?: string;
+    image_iiif_id?: string;
     image_width?: number;
     image_height?: number;
     public_domain?: boolean;
@@ -41,6 +46,7 @@ function mapItem(item: SmkSearchItem): SmkArtwork | null {
         productionDate: item.production_date?.[0]?.period || null,
         imageUrl,
         thumbnailUrl: item.image_thumbnail || imageUrl,
+        iiifId: item.image_iiif_id || null,
         imageWidth: item.image_width || null,
         imageHeight: item.image_height || null,
     };
@@ -78,14 +84,51 @@ export async function getPaintingByObjectNumber(objectNumber: string): Promise<S
     return item ? mapItem(item) : null;
 }
 
+// Longest edge requested from SMK. Generation itself resizes to 640px (see daily.ts /
+// server.ts), and publish.ts stores the reference photo at this same 2048px cap, so
+// nothing downstream ever needs more.
+export const SOURCE_IMAGE_MAX_EDGE = 2048;
+
+// Refuse anything bigger than this before reading the body: only the image_native
+// fallback can get near it, and buffering + decoding a several-hundred-MB original is
+// what blew up memory and the bucket's 50MiB upload limit before.
+const MAX_DOWNLOAD_BYTES = 150 * 1024 * 1024;
+
 export async function downloadImage(imageUrl: string): Promise<{ buffer: Buffer; contentType: string }> {
     const res = await fetch(imageUrl);
     if (!res.ok) {
         throw new Error(`Failed to download image: ${res.status} ${res.statusText}`);
     }
+    const declaredLength = Number(res.headers.get("content-length") || 0);
+    if (declaredLength > MAX_DOWNLOAD_BYTES) {
+        await res.body?.cancel();
+        throw new Error(`Image too large to process (${Math.round(declaredLength / 1024 / 1024)}MB): ${imageUrl}`);
+    }
     const contentType = res.headers.get("content-type") || "image/jpeg";
     const arrayBuffer = await res.arrayBuffer();
+    if (arrayBuffer.byteLength > MAX_DOWNLOAD_BYTES) {
+        throw new Error(`Image too large to process (${Math.round(arrayBuffer.byteLength / 1024 / 1024)}MB): ${imageUrl}`);
+    }
     return { buffer: Buffer.from(arrayBuffer), contentType };
+}
+
+/**
+ * The source image for generating a puzzle: a copy resized by SMK's IIIF server to at
+ * most `maxEdge` px (a few MB), falling back to the full-resolution image_native only
+ * when the artwork has no IIIF id or the IIIF request fails.
+ */
+export async function downloadArtworkImage(
+    artwork: SmkArtwork,
+    maxEdge = SOURCE_IMAGE_MAX_EDGE,
+): Promise<{ buffer: Buffer; contentType: string }> {
+    if (artwork.iiifId) {
+        try {
+            return await downloadImage(`${artwork.iiifId}/full/!${maxEdge},${maxEdge}/0/default.jpg`);
+        } catch (err) {
+            console.warn(`IIIF download failed for ${artwork.objectNumber}, falling back to image_native:`, (err as Error).message);
+        }
+    }
+    return downloadImage(artwork.imageUrl);
 }
 
 /**

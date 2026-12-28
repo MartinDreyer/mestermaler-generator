@@ -6,4 +6,6 @@ node_modules
 !backend/public/*.js
 
 backend/dist
+backend/dist-test
 backend/.env
+backend/.env.local

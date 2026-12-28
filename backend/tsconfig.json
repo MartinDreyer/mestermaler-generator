@@ -2,13 +2,22 @@
   "compilerOptions": {
     "target": "ES2019",
     "module": "CommonJS",
-    "lib": ["ES2019", "DOM"],
+    "lib": [
+      "ES2019",
+      "DOM"
+    ],
     "strict": true,
     "esModuleInterop": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "outDir": "./dist",
-    "types": ["node"]
+    "types": [
+      "node"
+    ]
   },
-  "files": ["src/server.ts", "src/backfillThumbnails.ts"]
+  "files": [
+    "src/server.ts",
+    "src/backfillThumbnails.ts",
+    "src/fillCli.ts"
+  ]
 }
