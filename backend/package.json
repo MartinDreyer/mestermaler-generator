@@ -8,7 +8,10 @@
     "start": "node dist/backend/src/server.js",
     "dev": "tsc && node dist/backend/src/server.js",
     "dev:local": "tsc && DOTENV_CONFIG_PATH=.env.local node dist/backend/src/server.js",
-    "backfill-thumbnails": "tsc && node dist/backend/src/backfillThumbnails.js"
+    "backfill-thumbnails": "tsc && node dist/backend/src/backfillThumbnails.js",
+    "fill": "tsc && node dist/backend/src/fillCli.js",
+    "test": "tsc -p tsconfig.test.json && node --test --test-concurrency=1 'dist-test/**/*.test.js'",
+    "test:local-db": "test/with-test-supabase.sh npm test"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.125.0",
