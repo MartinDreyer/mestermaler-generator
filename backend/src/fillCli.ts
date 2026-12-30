@@ -1,11 +1,13 @@
 // One-shot schedule fill: `npm run fill`. Prepares puzzles until the schedule
 // reaches PREPARE_AHEAD_DAYS (default 21) ahead, then exits non-zero if anything
-// failed or fewer than MIN_DAYS_AHEAD (default 10) days remain, so the weekly
-// GitHub Actions run (and anyone running it by hand) notices.
+// failed or fewer than MIN_DAYS_AHEAD (default 10) days remain, so whoever runs it
+// notices. With --check it only reports and changes nothing.
 import "dotenv/config";
 import { appendFileSync } from "fs";
-import { coverageProblems, fillSchedule } from "./fill";
+import { coverageProblems, fillSchedule, getCoverage } from "./fill";
+import { getGeneratorConfig } from "./config";
 
+const checkOnly = process.argv.includes("--check");
 const aheadDays = Math.max(1, Number(process.env.PREPARE_AHEAD_DAYS) || 21);
 const minDaysAhead = Math.max(0, Number(process.env.MIN_DAYS_AHEAD) || 10);
 
@@ -17,12 +19,14 @@ function summary(lines: string[]): void {
 
 async function main(): Promise<void> {
     const host = new URL(process.env.SUPABASE_URL || "http://missing").host;
-    console.log(`Filling the schedule ${aheadDays} days ahead on ${host}...`);
-    const report = await fillSchedule({ aheadDays });
+    console.log(checkOnly ? `Checking the schedule on ${host}...` : `Filling the schedule ${aheadDays} days ahead on ${host}...`);
+    const report = checkOnly
+        ? { enabled: (await getGeneratorConfig()).enabled, prepared: [], ...(await getCoverage()) }
+        : await fillSchedule({ aheadDays });
     const lines = [
         `## Puzzle schedule`,
         ``,
-        `- Prepared this run: ${report.prepared.length}`,
+        checkOnly ? `- Check only, nothing prepared` : `- Prepared this run: ${report.prepared.length}`,
         ...report.prepared.map((p) => `  - ${p.activeFrom.slice(0, 10)} → ${p.activeUntil.slice(0, 10)}: ${p.artwork.title} (${p.artwork.objectNumber})`),
         `- Active puzzle now: ${report.activeNow ? "yes" : "NO"}`,
         `- Scheduled until: ${report.coveredUntil ? report.coveredUntil.toISOString() : "nothing scheduled"}`,
@@ -35,6 +39,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((err) => {
-    console.error("Schedule fill failed:", err instanceof Error ? err.message : err);
+    console.error(checkOnly ? "Schedule check failed:" : "Schedule fill failed:", err instanceof Error ? err.message : err);
     process.exitCode = 1;
 });

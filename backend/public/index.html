@@ -99,7 +99,7 @@
     </table>
 
     <h2 style="margin-top:20px;">Automation</h2>
-    <p class="muted">The server checks hourly and auto-prepares a new puzzle (random unused painting → generate → publish → schedule) whenever nothing currently covers "now", using the cadence and settings below. You can also trigger it manually:</p>
+    <p class="muted">A weekly job keeps the schedule filled 21 days ahead (random unused painting → generate → publish → schedule), using the interval and settings below. This adds one more puzzle at the end of the schedule now:</p>
     <button id="dailyRunBtn">Run preparation now</button>
     <div id="dailyStatus" class="muted" style="margin-top:8px;"></div>
   </section>
@@ -107,7 +107,7 @@
 <main style="grid-template-columns: 1fr;">
   <section id="settings">
     <h2>Automated generation settings</h2>
-    <p class="muted">Controls the self-sustaining pipeline (server checks hourly and prepares a new puzzle whenever nothing currently covers "now"). Also used as the default tuning for that pipeline's generation — independent of the manual Generate panel above.</p>
+    <p class="muted">Used by the weekly job and by "Run preparation now". The manual Generate panel above has its own settings.</p>
     <div class="row" style="flex-wrap:wrap; align-items:flex-end; gap:16px;">
       <div class="field" style="margin-bottom:0;">
         <label><input id="cfgEnabled" type="checkbox" style="width:auto; padding:0;" /> Enabled</label>

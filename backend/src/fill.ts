@@ -1,5 +1,5 @@
-// Keeps the rotation schedule filled ahead of time. Used by the one-shot command
-// (fillCli.ts, run weekly by GitHub Actions) and by the admin server's hourly check.
+// Keeps the rotation schedule filled ahead of time. Run weekly through fillCli.ts, by
+// GitHub Actions or on Cloudflare (see README.md, "Weekly fill").
 // Safe to rerun: it only prepares puzzles while the schedule ends before the horizon.
 
 import { getGeneratorConfig } from "./config";

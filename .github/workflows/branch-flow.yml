@@ -1,0 +1,27 @@
+name: Branch flow
+
+# main only takes merges from develop, also for urgent fixes. A required check, because
+# GitHub's branch rules can't express it. It runs on every pull request so that it never
+# leaves one waiting.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions: {}
+
+jobs:
+  main-only-from-develop:
+    name: main only from develop
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [ "$BASE" = main ] && { [ "$HEAD" != develop ] || [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; }; then
+            echo "::error::Only develop can be merged into main. Merge '$HEAD' into develop first."
+            exit 1
+          fi
+          echo "OK: $HEAD -> $BASE"

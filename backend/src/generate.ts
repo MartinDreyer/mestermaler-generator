@@ -1,6 +1,6 @@
-// In-process adaptation of ../../src-cli/main.ts's generation pipeline: same steps,
-// same output shape (SVG string + palette/frequency info), but driven by an in-memory
-// image buffer instead of file paths, and returning results instead of writing files.
+// Runs the image pipeline in ../../src on an in-memory image: colour clustering, facet
+// building and cleanup, border tracing and smoothing, label placement, then the SVG and
+// its palette. Adapted from the original project's CLI.
 
 import * as canvas from "canvas";
 import { ColorReducer } from "../../src/colorreductionmanagement";
@@ -183,7 +183,6 @@ export async function generatePuzzle(
     };
 }
 
-// Ported as-is from src-cli/main.ts's local createSVG() (not exported there).
 function createSVG(
     facetResult: FacetResult,
     colorsByIndex: RGB[],

@@ -11,7 +11,8 @@
     "backfill-thumbnails": "tsc && node dist/backend/src/backfillThumbnails.js",
     "fill": "tsc && node dist/backend/src/fillCli.js",
     "test": "tsc -p tsconfig.test.json && node --test --test-concurrency=1 'dist-test/**/*.test.js'",
-    "test:local-db": "test/with-test-supabase.sh npm test"
+    "test:local-db": "test/with-test-supabase.sh npm test",
+    "fill:check": "tsc && node dist/backend/src/fillCli.js --check"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.125.0",

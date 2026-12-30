@@ -1,9 +1,11 @@
 name: Weekly puzzle fill
 
-# Keeps the hosted rotation schedule filled at least 21 days ahead, without the
-# admin panel running. Safe to rerun (Actions → Weekly puzzle fill → Run workflow).
-# Fails, and opens or updates a "schedule-alert" issue, if a run fails or fewer
-# than 10 days of puzzles remain.
+# Keeps the hosted rotation schedule filled at least 21 days ahead. Safe to rerun
+# (Actions → Weekly puzzle fill → Run workflow).
+# When the repository variable PUZZLE_FILL_HOST is "cloudflare", the Worker in
+# cloudflare/ fills the schedule two hours earlier and this only checks the result.
+# Fails, and opens or updates a "schedule-alert" issue, if a fill fails or too few days
+# of puzzles remain.
 on:
   schedule:
     - cron: "17 6 * * 1" # Mondays 06:17 UTC
@@ -39,8 +41,9 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: |
-          [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_SECRET_KEY" ] || { echo "::error::Set the SUPABASE_URL and SUPABASE_SECRET_KEY secrets (environment hosted-supabase). See pnb-app/OWNER_STEPS.md."; exit 1; }
+          [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_SECRET_KEY" ] || { echo "::error::Set the SUPABASE_URL and SUPABASE_SECRET_KEY secrets (environment hosted-supabase). See pnb-app/RELEASE.md, Rotate keys."; exit 1; }
       - name: Fill the schedule
+        if: vars.PUZZLE_FILL_HOST != 'cloudflare'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
@@ -49,6 +52,15 @@ jobs:
           MIN_DAYS_AHEAD: "10"
           DOTENV_CONFIG_PATH: /dev/null
         run: npm run fill
+      - name: Check the schedule Cloudflare filled
+        if: vars.PUZZLE_FILL_HOST == 'cloudflare'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          # A successful fill leaves 21 days or more, so less than 20 means it failed.
+          MIN_DAYS_AHEAD: "20"
+          DOTENV_CONFIG_PATH: /dev/null
+        run: npm run fill:check
 
   keepalive:
     # GitHub disables scheduled workflows in public repos after 60 days without
@@ -71,7 +83,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           gh label create schedule-alert --repo "$GITHUB_REPOSITORY" --color B60205 --description "Weekly puzzle fill failed" 2>/dev/null || true
-          body="The weekly puzzle fill failed or fewer than 10 days of puzzles remain: $RUN_URL
+          body="The weekly puzzle fill failed, or too few days of puzzles remain: $RUN_URL
 
           Fix it with pnb-app/RELEASE.md → \"A weekly run failed\". Close this issue once a rerun is green."
           existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --label schedule-alert --state open --json number -q '.[0].number')

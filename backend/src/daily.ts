@@ -1,8 +1,7 @@
 // Fully-automated pipeline: pick a not-yet-used SMK painting, generate its puzzle, and
 // publish it straight into the next rotation slot. This is what "find a new one on
 // schedule and prepare it" runs, whether triggered manually (POST /api/daily/run) or by
-// the server's own interval check (see server.ts) — no control-panel review step in
-// between, since the goal is a self-sustaining supply of puzzles for the frontend.
+// the weekly fill (see fill.ts) — no control-panel review step in between, since the goal is a self-sustaining supply of puzzles for the frontend.
 //
 // Cadence and generation tuning come from generator_config (see config.ts) rather than
 // being hardcoded, so the admin panel's Settings section controls this end-to-end.

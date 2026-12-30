@@ -1,7 +1,6 @@
-# Builds and runs backend/ (the automated puzzle-prep server, see backend/src/server.ts).
-# It compiles backend/src/*.ts together with the root src/ pipeline it imports
-# (../../src/... — see CLAUDE.md's "Architecture" section), so the build context is the
-# repo root, not backend/ alone.
+# Builds and runs backend/ (the admin panel, and the schedule fill in the same image).
+# Used by docker-compose.yml locally and by cloudflare/ in production. backend/ compiles
+# together with the image pipeline in src/, so the build context is the repo root.
 
 FROM node:22-bookworm-slim AS builder
 
@@ -17,7 +16,7 @@ COPY src ./src
 COPY backend ./backend
 
 WORKDIR /app/backend
-RUN npm install && npm run build
+RUN npm ci && npm run build && npm prune --omit=dev
 
 FROM node:22-bookworm-slim AS runtime
 
