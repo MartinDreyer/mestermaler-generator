@@ -32,7 +32,7 @@ function drawScaledJpeg(img: canvas.Image, maxDimension: number, quality: number
 }
 
 // Also returns the source image's own pixel dimensions (reference_width/height —
-// see pnb-database's puzzle_reference_dimensions migration) as a side effect of the
+// see mestermaler-db's puzzle_reference_dimensions migration) as a side effect of the
 // decode this already has to do. Used by backfillThumbnails.ts.
 export async function createThumbnail(imageBuffer: Buffer): Promise<{ buffer: Buffer; sourceWidth: number; sourceHeight: number }> {
     const img = await canvas.loadImage(imageBuffer);
