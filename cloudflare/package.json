@@ -1,0 +1,25 @@
+{
+  "name": "pnb-generator-cloudflare",
+  "version": "1.0.0",
+  "description": "Puts the generator's admin panel and weekly fill on Cloudflare: a Worker with a login check in front of the Docker image.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "dev": "cf dev",
+    "build": "cf build",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test 'test/*.test.ts'",
+    "check": "npm run typecheck && npm test && cf build && cf deploy --prebuilt --dry-run"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.2.3",
+    "@cloudflare/workers-types": "^5.20261227.1",
+    "@types/node": "^22.20.8",
+    "cf": "^1.4.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6"
+  }
+}

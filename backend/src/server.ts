@@ -6,7 +6,6 @@ import { downloadArtworkImage, getPaintingByObjectNumber, pickRandomArtworks, se
 import { DEFAULT_SVG_OPTIONS, GenerateResult, generatePuzzle } from "./generate";
 import { ensurePainting, getNextRotationWindow, listPaintings, listSchedule, listUnscheduledPuzzles, listUsedSmkObjectNumbers, publishPuzzle, scheduleRotation } from "./publish";
 import { runDailyPreparation } from "./daily";
-import { fillSchedule } from "./fill";
 import { getGeneratorConfig, updateGeneratorConfig } from "./config";
 import { Settings } from "../../src/settings";
 
@@ -18,6 +17,10 @@ app.use(express.json({ limit: "2mb" }));
 // npm scripts always run this with backend/ as cwd.
 app.use(express.static(path.join(process.cwd(), "public")));
 
+app.get("/health", (_req, res) => {
+    res.json({ ok: true });
+});
+
 interface Generation {
     artwork: SmkArtwork;
     settings: Settings;
@@ -26,9 +29,8 @@ interface Generation {
     createdAt: number;
 }
 
-// Local single-admin tool: an in-memory cache from generation id -> generated puzzle is
-// enough to bridge "preview in the browser" -> "publish", no need for real persistence
-// or multi-user session handling.
+// One admin, one server process: previews live in memory between "generate" and
+// "publish", and are lost if the server restarts (or its container goes to sleep).
 const generations = new Map<string, Generation>();
 
 app.get("/api/smk/search", async (req, res) => {
@@ -109,7 +111,7 @@ app.post("/api/publish", async (req, res) => {
         const generationId = String(req.body.generationId || "");
         const generation = generations.get(generationId);
         if (!generation) {
-            res.status(404).json({ error: "Unknown or expired generationId — generate the puzzle again." });
+            res.status(404).json({ error: "This preview is gone, because the server restarted or went to sleep. Generate the puzzle again." });
             return;
         }
 
@@ -187,40 +189,7 @@ app.put("/api/config", async (req, res) => {
     }
 });
 
-// How often the server checks whether a new puzzle needs preparing — deliberately not
-// tied to the puzzle cadence itself (generator_config's cadence_days, e.g. 7 for
-// weekly), so that lowering the cadence or flipping "enabled" back on in the admin panel
-// takes effect within the hour instead of waiting up to a full cadence period.
-const COVERAGE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
-
-// How far ahead the rotation schedule is kept filled (see fill.ts). The weekly
-// GitHub Actions run (npm run fill) does the same without this server running.
-const PREPARE_AHEAD_DAYS = Math.max(1, Number(process.env.PREPARE_AHEAD_DAYS) || 21);
-
-let coverageCheckRunning = false;
-
-// On startup and then hourly: keep the schedule filled PREPARE_AHEAD_DAYS ahead.
-// Skipped while automation is disabled in generator_config.
-async function ensureDailyPuzzleCoverage(): Promise<void> {
-    // A single preparation can take minutes; don't let the next interval tick start a
-    // second, overlapping fill that would schedule into the same windows.
-    if (coverageCheckRunning) return;
-    coverageCheckRunning = true;
-    try {
-        const report = await fillSchedule({ aheadDays: PREPARE_AHEAD_DAYS });
-        for (const r of report.prepared) {
-            console.log(`Prepared puzzle ${r.puzzleId} ("${r.artwork.title}") scheduled ${r.activeFrom} → ${r.activeUntil}.`);
-        }
-    } catch (err) {
-        console.error("Daily puzzle preparation failed:", err);
-    } finally {
-        coverageCheckRunning = false;
-    }
-}
-
 const port = Number(process.env.PORT || 4000);
 app.listen(port, () => {
     console.log(`Paint-by-numbers control panel: http://127.0.0.1:${port}`);
-    ensureDailyPuzzleCoverage();
-    setInterval(ensureDailyPuzzleCoverage, COVERAGE_CHECK_INTERVAL_MS);
 });

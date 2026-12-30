@@ -1,8 +1,9 @@
-node_modules
-backend/node_modules
-dist
-backend/dist
 .git
-*.log
-.env
-backend/.env
+.github
+cloudflare
+**/node_modules
+**/dist
+**/dist-test
+**/*.log
+**/.env
+**/.env.*
