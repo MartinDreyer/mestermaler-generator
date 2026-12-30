@@ -1,8 +1,8 @@
 # MesterMaler generator
 
 Turns paintings from [SMK's open API](https://api.smk.dk/api/v1/docs) into paint-by-numbers puzzles and publishes
-them to the [database](https://github.com/MartinDreyer/pnb-database) that the
-[MesterMaler app](https://github.com/MartinDreyer/pnb-app) reads. The app's README explains how the
+them to the [database](https://github.com/MartinDreyer/mestermaler-db) that the
+[MesterMaler app](https://github.com/MartinDreyer/mestermaler-app) reads. The app's README explains how the
 three repos fit together.
 
 | Folder | What it is |
@@ -14,7 +14,7 @@ three repos fit together.
 ## Run it
 
 Set up a local Supabase and `backend/.env.local` first:
-[DEV_SETUP.md](https://github.com/MartinDreyer/pnb-app/blob/main/DEV_SETUP.md). Then, in `backend/`:
+[DEV_SETUP.md](https://github.com/MartinDreyer/mestermaler-app/blob/main/DEV_SETUP.md). Then, in `backend/`:
 
 ```
 npm run dev:local         # admin panel on http://127.0.0.1:4000, against .env.local
@@ -50,7 +50,7 @@ either is missing. The container sleeps after 30 minutes without use. Unpublishe
 - **Deploy:** *Deploy to Cloudflare* in GitHub Actions, by hand on `main`. With the repository variable
   `CLOUDFLARE_AUTO_DEPLOY` set to `true`, it also runs after every merge to `main` that passes CI.
 - **First-time setup and the custom domain:**
-  [OWNER_STEPS.md](https://github.com/MartinDreyer/pnb-app/blob/main/OWNER_STEPS.md).
+  [OWNER_STEPS.md](https://github.com/MartinDreyer/mestermaler-app/blob/main/OWNER_STEPS.md).
 - **Check changes** in `cloudflare/`: `npm ci && npm run check` (types, tests, image build and a deploy
   dry run, no Cloudflare login needed).
 - **Try it locally:** put `ADMIN_EMAIL`, `SUPABASE_URL` (with `host.docker.internal` as the host),

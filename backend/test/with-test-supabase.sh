@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Runs a command against a throwaway local Supabase stack built from pnb-database's
+# Runs a command against a throwaway local Supabase stack built from mestermaler-db's
 # migrations, on its own ports (553xx) and project id, so it never touches your dev
 # stack (543xx) or the hosted project. Used by `npm run test:local-db` and CI.
-#   PNB_DATABASE_DIR  path to the pnb-database repo (default: ../../pnb-database)
+#   PNB_DATABASE_DIR  path to the mestermaler-db repo (default: ../../mestermaler-db)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
-DB_DIR="${PNB_DATABASE_DIR:-$HERE/../../pnb-database}"
-[ -f "$DB_DIR/supabase/config.toml" ] || { echo "pnb-database not found at $DB_DIR (set PNB_DATABASE_DIR)" >&2; exit 1; }
+DB_DIR="${PNB_DATABASE_DIR:-$HERE/../../mestermaler-db}"
+[ -f "$DB_DIR/supabase/config.toml" ] || { echo "mestermaler-db not found at $DB_DIR (set PNB_DATABASE_DIR)" >&2; exit 1; }
 WORK="$(mktemp -d)"
 cp -R "$DB_DIR/supabase" "$WORK/supabase"
 rm -rf "$WORK/supabase/.temp" "$WORK/supabase/.branches"

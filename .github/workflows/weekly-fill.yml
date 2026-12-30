@@ -41,7 +41,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: |
-          [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_SECRET_KEY" ] || { echo "::error::Set the SUPABASE_URL and SUPABASE_SECRET_KEY secrets (environment hosted-supabase). See pnb-app/RELEASE.md, Rotate keys."; exit 1; }
+          [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_SECRET_KEY" ] || { echo "::error::Set the SUPABASE_URL and SUPABASE_SECRET_KEY secrets (environment hosted-supabase). See mestermaler-app/RELEASE.md, Rotate keys."; exit 1; }
       - name: Fill the schedule
         if: vars.PUZZLE_FILL_HOST != 'cloudflare'
         env:
@@ -85,7 +85,7 @@ jobs:
           gh label create schedule-alert --repo "$GITHUB_REPOSITORY" --color B60205 --description "Weekly puzzle fill failed" 2>/dev/null || true
           body="The weekly puzzle fill failed, or too few days of puzzles remain: $RUN_URL
 
-          Fix it with pnb-app/RELEASE.md → \"A weekly run failed\". Close this issue once a rerun is green."
+          Fix it with mestermaler-app/RELEASE.md → \"A weekly run failed\". Close this issue once a rerun is green."
           existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --label schedule-alert --state open --json number -q '.[0].number')
           if [ -n "$existing" ]; then
             gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body "$body"
