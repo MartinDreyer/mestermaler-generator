@@ -1,6 +1,6 @@
 // Enriches a newly-pulled painting with a short, web-researched blurb about the
 // painting or its painter, shown on the puzzle's completion screen alongside an
-// "AI-generated" disclaimer (pnb-app's trivia panel). Uses Claude with the web search
+// "AI-generated" disclaimer (mestermaler-app's trivia panel). Uses Claude with the web search
 // tool so the blurb draws on real, current sources rather than the model's unaided
 // recall.
 //

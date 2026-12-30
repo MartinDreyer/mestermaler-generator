@@ -1,6 +1,6 @@
 import { supabase } from "./supabaseClient";
 
-// Mirrors the generator_config table (pnb-database migration
+// Mirrors the generator_config table (mestermaler-db migration
 // 20260914073000_generator_config.sql) — a singleton row (id=1) controlling the
 // automated puzzle-prep pipeline's cadence and default generation tuning.
 export interface GeneratorConfig {
