@@ -1,6 +1,6 @@
 # MesterMaler generator
 
-Turns paintings from [SMK's open API](https://api.smk.dk) into paint-by-numbers puzzles and publishes
+Turns paintings from [SMK's open API](https://api.smk.dk/api/v1/docs) into paint-by-numbers puzzles and publishes
 them to the [database](https://github.com/MartinDreyer/pnb-database) that the
 [MesterMaler app](https://github.com/MartinDreyer/pnb-app) reads. The app's README explains how the
 three repos fit together.
